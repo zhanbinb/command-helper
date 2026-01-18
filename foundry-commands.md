@@ -231,7 +231,214 @@ forge config
 ```
 - 显示当前项目的配置信息
 
-### 7.4 生成调用数据
+### 7.4 生成合约文档
+```bash
+forge doc
+forge doc --serve
+```
+
+#### 核心命令说明
+- `forge doc`：为项目中的 Solidity 合约生成文档，默认输出到 `docs/` 目录
+- `forge doc --serve`：生成文档并启动本地服务器查看（默认端口 3000）
+- 文档基于合约中的 NatSpec 注释自动生成
+
+#### ⚠️ 重要：NatSpec 注释规范
+
+`forge doc` 生成的文档质量直接取决于合约中的 NatSpec 注释质量。为了生成清晰、完整的文档，请严格遵循以下 NatSpec 注释规范：
+
+##### 基本格式
+```solidity
+/// @title 合约标题
+/// @author 作者名
+/// @notice 合约的简短描述（用户可见）
+/// @dev 合约的详细开发说明（开发者可见）
+contract MyContract {
+    /// @notice 函数的简短描述
+    /// @dev 函数的详细开发说明
+    /// @param param1 参数1的描述
+    /// @param param2 参数2的描述
+    /// @return 返回值的描述
+    function myFunction(uint256 param1, address param2) public returns (bool) {
+        // 函数实现
+    }
+}
+```
+
+##### 常用标签说明
+- `@title`：合约的标题
+- `@author`：合约作者
+- `@notice`：面向用户的简短说明（会显示在生成的文档中）
+- `@dev`：面向开发者的详细说明（会显示在生成的文档中）
+- `@param`：函数参数的描述
+- `@return`：函数返回值的描述
+- `@inheritdoc`：继承父合约或接口的文档
+- `@custom:`：自定义标签
+
+##### 示例：完整的 NatSpec 注释
+```solidity
+/// @title 简单的代币合约
+/// @author 开发者名
+/// @notice 这是一个基于 ERC20 标准的简单代币合约
+/// @dev 实现了基本的转账、余额查询功能
+contract SimpleToken {
+    /// @notice 代币名称
+    string public name = "Simple Token";
+    
+    /// @notice 代币符号
+    string public symbol = "STK";
+    
+    /// @notice 小数位数
+    uint8 public decimals = 18;
+    
+    /// @notice 总供应量
+    uint256 public totalSupply = 1000000 * 10 ** decimals;
+    
+    /// @notice 地址到余额的映射
+    mapping(address => uint256) public balanceOf;
+    
+    /// @notice 地址到授权额度的映射
+    mapping(address => mapping(address => uint256)) public allowance;
+    
+    /// @notice 转账事件
+    event Transfer(address indexed from, address indexed to, uint256 value);
+    
+    /// @notice 授权事件
+    event Approval(address indexed owner, address indexed spender, uint256 value);
+    
+    /// @notice 构造函数
+    /// @dev 初始化合约并将所有代币分配给部署者
+    constructor() {
+        balanceOf[msg.sender] = totalSupply;
+        emit Transfer(address(0), msg.sender, totalSupply);
+    }
+    
+    /// @notice 转账代币
+    /// @dev 将指定数量的代币从调用者地址转移到目标地址
+    /// @param to 接收代币的地址
+    /// @param value 转账的代币数量
+    /// @return 转账是否成功
+    function transfer(address to, uint256 value) public returns (bool) {
+        require(to != address(0), "Invalid address");
+        require(balanceOf[msg.sender] >= value, "Insufficient balance");
+        
+        balanceOf[msg.sender] -= value;
+        balanceOf[to] += value;
+        
+        emit Transfer(msg.sender, to, value);
+        return true;
+    }
+    
+    /// @notice 授权代币
+    /// @dev 允许spender从调用者地址转移指定数量的代币
+    /// @param spender 被授权的地址
+    /// @param value 授权的代币数量
+    /// @return 授权是否成功
+    function approve(address spender, uint256 value) public returns (bool) {
+        allowance[msg.sender][spender] = value;
+        emit Approval(msg.sender, spender, value);
+        return true;
+    }
+    
+    /// @notice 从授权地址转账代币
+    /// @dev 从from地址转移value数量的代币到to地址，前提是已经获得授权
+    /// @param from 转出代币的地址
+    /// @param to 接收代币的地址
+    /// @param value 转账的代币数量
+    /// @return 转账是否成功
+    function transferFrom(address from, address to, uint256 value) public returns (bool) {
+        require(to != address(0), "Invalid address");
+        require(balanceOf[from] >= value, "Insufficient balance");
+        require(allowance[from][msg.sender] >= value, "Insufficient allowance");
+        
+        balanceOf[from] -= value;
+        balanceOf[to] += value;
+        allowance[from][msg.sender] -= value;
+        
+        emit Transfer(from, to, value);
+        return true;
+    }
+}
+```
+
+**提示**：遵循规范的 NatSpec 注释不仅能生成更好的文档，还能提高代码的可读性和可维护性！
+
+#### 常用参数选项
+```bash
+# 指定输出目录
+forge doc --out <output-path>
+
+# 构建 mdbook 文档
+forge doc --build
+
+# 启动服务器并在浏览器中打开
+forge doc --serve --open
+
+# 指定服务端口
+forge doc --serve --port 8080
+
+# 监听文件变化并自动更新文档
+forge doc --watch
+
+# 为外部库也生成文档
+forge doc --include-libraries
+```
+
+#### 参数详解
+- `-o, --out <PATH>`：指定文档输出路径，默认为项目根目录下的 `docs/`
+- `-b, --build`：从生成的文件构建 `mdbook` 格式的文档
+- `-s, --serve`：启动本地服务器提供文档访问
+- `--open`：服务启动后自动在浏览器中打开文档
+- `--hostname <HOSTNAME>`：指定服务的主机名（默认 localhost）
+- `-p, --port <PORT>`：指定服务的端口号（默认 3000）
+- `-w, --watch [<PATH>...]`：监听指定文件或目录的变化，自动更新文档
+- `--include-libraries`：为项目依赖的外部库也生成文档
+- `--root <PATH>`：指定项目根路径（默认为 Git 仓库根目录或当前工作目录）
+
+#### 在 foundry.toml 中配置文档生成
+
+您可以在项目根目录的 `foundry.toml` 文件中配置文档生成的默认选项，这样每次运行 `forge doc` 时都会使用这些配置。
+
+```toml
+# 文档生成配置
+[default.doc]
+# 文档输出目录
+out = "docs"
+
+# 文档标题
+# title = "My Project"
+
+# 文档主题：light | dark
+# theme = "light"
+
+# GitHub 仓库链接
+# github = "https://github.com/yourusername/your-repo"
+
+# 是否为外部库生成文档
+# include_libraries = true
+
+# 是否自动构建 mdbook
+# build = true
+
+# 文档服务器配置
+# serve_port = 3000
+# serve_hostname = "localhost"
+```
+
+配置说明：
+- `out`：设置文档的默认输出目录，相当于 `--out` 参数
+- `title`：设置文档的标题
+- `theme`：设置文档的主题，可选值：`light` 或 `dark`
+- `github`：设置 GitHub 仓库链接，会在文档中显示
+- `include_libraries`：设置是否默认包含外部库文档，相当于 `--include-libraries` 参数
+- `build`：设置是否默认构建 mdbook 文档，相当于 `--build` 参数
+- `serve_port`：设置文档服务器的默认端口，相当于 `--port` 参数
+- `serve_hostname`：设置文档服务器的默认主机名，相当于 `--hostname` 参数
+
+通过在 `foundry.toml` 中配置这些选项，可以简化日常文档生成命令，无需每次都指定相同的参数。
+
+**注意**：配置格式使用 `[default.doc]` 而非 `[doc]`，这样可以将文档配置与默认配置文件关联起来。
+
+### 7.5 生成调用数据
 ```bash
 cast calldata "<function-signature>([args])" [args]
 ```
@@ -251,6 +458,13 @@ out = "out"
 libs = ["lib"]
 solc_version = "0.8.19"
 solc_optimizer_runs = 200
+
+# 文档生成配置
+[default.doc]
+out = "docs"        # 输出目录
+title = "My Project" # 文档标题
+theme = "light"     # 主题: light | dark
+github = "https://github.com/yourusername/your-repo" # GitHub链接
 
 [rpc_endpoints]
 mainnet = "https://mainnet.infura.io/v3/"
